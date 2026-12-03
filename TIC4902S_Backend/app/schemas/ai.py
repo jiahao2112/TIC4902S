@@ -55,6 +55,10 @@ class JsonSchema(BaseModel):
     strict: bool = True
     schema_def: Schema = Field(default=Schema(), alias="schema")
 
+class UserRequest(BaseModel):
+    user_id: RequiredStr
+    content: List[QuizRequest]
+
 class UserMessage(BaseModel):
     role: Literal["user"] = "user"
     content: List[QuizRequest]

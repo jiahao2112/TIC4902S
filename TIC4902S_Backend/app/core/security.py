@@ -2,9 +2,11 @@ from datetime import datetime, timedelta, timezone
 
 import bcrypt
 import jwt
+from fastapi.security import HTTPBearer
 
-from app.core.user_config import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM, SECRET_KEY
+from app.core.db_config import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM, SECRET_KEY
 
+bearer_scheme = HTTPBearer(auto_error=False)
 
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode()[:72], bcrypt.gensalt()).decode()
