@@ -1,4 +1,4 @@
-from typing import Literal, List, Union, Annotated
+from typing import Literal, List, Optional, Union, Annotated
 from datetime import date
 
 from pydantic import BaseModel, Field, StringConstraints, PositiveInt
@@ -23,6 +23,8 @@ class GeneratedLocation(BaseModel):
 
 
 class GeneratedPlan(BaseModel):
+    user_id: Optional[str] = None
+    _id: Optional[str] = None
     destinations: List[GeneratedLocation]
 
 class LocationFormat(BaseModel):
@@ -70,7 +72,8 @@ class SystemMessage(BaseModel):
 ChatMessage = Union[UserMessage, SystemMessage]
 
 class ChatResponse(BaseModel):
-    content: List[GeneratedLocation]
+    trip_id: RequiredStr
+    trip: List[GeneratedLocation]
 
 class ChatResponseFormat(BaseModel):
     type: str = "json_schema"

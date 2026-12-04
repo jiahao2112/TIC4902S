@@ -11,6 +11,7 @@ from groq import APIConnectionError, APIStatusError, AsyncGroq, RateLimitError
 from app.core.logger import logger
 from fastapi import HTTPException, Request
 from pymongo.errors import PyMongoError
+from bson import ObjectId
 
 
 def check_groq_client(request: Request) -> AsyncGroq:
@@ -98,13 +99,62 @@ async def generate_plan(client: AsyncGroq, generateRequest: ChatRequest) -> Gene
     return plan
 
 
-async def store_created_plan(trips_db, generatedPlan: GeneratedPlan, user_id: str) -> bool:
+async def store_created_plan(trips_db, generatedPlan: GeneratedPlan, user_id: str) -> GeneratedPlan:
     try:
         plan = generatedPlan.model_dump()
         plan["user_id"] = user_id
         # Store the plan in MongoDB
-        await trips_db.insert_one(plan)
-        return True
+        stored_plan = await trips_db.insert_one(plan)
+        print(f"Inserted plan with ID: {stored_plan.inserted_id}")
+        plan["_id"] = str(stored_plan.inserted_id)
+        logger.info("Plan stored successfully in MongoDB")
+        return plan
     except PyMongoError as exc:
         logger.error("Error occurred while storing plan in MongoDB")
-        return False
+        raise HTTPException(
+            status_code=500,
+            detail="Error occurred while storing plan in MongoDB"
+        ) from exc
+
+async def get_trip_by_id(trips_db, trip_id: str) -> GeneratedPlan:
+    try:
+        # Fetch trips for the user from MongoDB
+        trip = await trips_db.find_one({"_id": ObjectId(trip_id)})
+        if trip:
+            return GeneratedPlan.model_validate(trip)
+        else:
+            raise HTTPException(
+                status_code=404,
+                detail="Trip not found"
+            )
+    except PyMongoError as exc:
+        logger.error("Error occurred while fetching trips from MongoDB")
+        raise HTTPException(
+            status_code=500,
+            detail="Error occurred while fetching trips from MongoDB"
+        ) from exc
+
+def get_changed_fields(trip: GeneratedPlan, toUpdateTrip: GeneratedPlan) -> dict:
+    changed_fields = {}
+    trip_dict = trip.model_dump()
+    to_update_dict = toUpdateTrip.model_dump()
+    for field in trip_dict:
+        if field == "user_id" or field == "id":
+            logger.warning("Attempt to change user_id or id field, which is not allowed.")
+            continue  # Skip updating user_id or id
+        if trip_dict[field] != to_update_dict[field]:
+            changed_fields[field] = to_update_dict[field]
+    return changed_fields
+
+async def get_trips_by_user(trips_db, user_id: str, page: int = 1, page_size: int = 10) -> list[GeneratedPlan]:
+    try:
+        skip = (page - 1) * page_size
+        trips_in_db = trips_db.find({"user_id": user_id}).skip(skip).limit(page_size)
+        trips = await trips_in_db.to_list(length=page_size)
+        return [GeneratedPlan.model_validate(trip) for trip in trips]
+    except PyMongoError as exc:
+        logger.error("Error occurred while fetching trips from MongoDB")
+        raise HTTPException(
+            status_code=500,
+            detail="Error occurred while fetching trips from MongoDB"
+        ) from exc

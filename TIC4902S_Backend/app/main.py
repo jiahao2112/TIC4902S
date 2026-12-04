@@ -18,7 +18,7 @@ app = FastAPI(lifespan=lifespan)
 async def health():
     return "Gateway is running"
 
-@app.api_route("/ai/{path:path}", methods=["GET", "POST"])
+@app.api_route("/ai/{path:path}", methods=["GET", "POST", "PUT", "DELETE"])
 async def aiRoute(path:str, request:Request):
     url = f"http://localhost:8001/{path}"
     async with httpx.AsyncClient() as client:
@@ -31,7 +31,7 @@ async def aiRoute(path:str, request:Request):
         )
         return response.json()
 
-@app.api_route("/users/{path:path}", methods=["GET", "POST"])
+@app.api_route("/users/{path:path}", methods=["GET", "POST" , "PUT", "DELETE"])
 async def userRoute(path:str, request:Request):
     url = f"http://localhost:8002/{path}"
     async with httpx.AsyncClient() as client:

@@ -1,3 +1,4 @@
+from app.schemas.ai import GeneratedPlan
 import httpx
 from fastapi import HTTPException
 from groq import APIConnectionError, APIStatusError, RateLimitError
@@ -6,6 +7,8 @@ from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import AsyncMock, MagicMock, patch
 from pydantic import ValidationError
 import json
+from bson import ObjectId
+from pymongo.errors import PyMongoError
 
 from app.services import ai_service
 
@@ -118,3 +121,156 @@ class TestGeneratePlanExceptions(IsolatedAsyncioTestCase):
         with patch.object(ai_service, "create_payload", return_value={}):
             with self.assertRaises(ValidationError):
                 await ai_service.generate_plan(client, MagicMock())
+
+def make_plan(destination="Gardens by the Bay"):
+    return GeneratedPlan.model_validate({
+        "destinations": [
+            {
+                "destination": destination,
+                "longitude": 103.86381889,
+                "latitude": 1.2815655,
+            }
+        ]
+    })
+
+
+class TestStoreCreatedPlan(IsolatedAsyncioTestCase):
+    async def test_inserts_plan_and_returns_id(self):
+        trips_db = MagicMock()
+        inserted_id = ObjectId()
+        trips_db.insert_one = AsyncMock(
+            return_value=SimpleNamespace(inserted_id=inserted_id)
+        )
+        generated_plan = make_plan()
+
+        result = await ai_service.store_created_plan(
+            trips_db, generated_plan, "user-123"
+        )
+
+        self.assertEqual(result["_id"], str(inserted_id))
+        self.assertEqual(result["user_id"], "user-123")
+        trips_db.insert_one.assert_awaited_once()
+
+    async def test_database_error_becomes_http_500(self):
+        trips_db = MagicMock()
+        trips_db.insert_one = AsyncMock(
+            side_effect=PyMongoError("Database unavailable")
+        )
+
+        with self.assertRaises(HTTPException) as context:
+            await ai_service.store_created_plan(
+                trips_db, make_plan(), "user-123"
+            )
+
+        self.assertEqual(context.exception.status_code, 500)
+
+
+class TestGetTripById(IsolatedAsyncioTestCase):
+    async def test_returns_trip_when_found(self):
+        trip_id = ObjectId()
+        trips_db = MagicMock()
+        trips_db.find_one = AsyncMock(
+            return_value={
+                "_id": trip_id,
+                "destinations": [
+                    {
+                        "destination": "Gardens by the Bay",
+                        "longitude": 103.86381889,
+                        "latitude": 1.2815655,
+                    }
+                ],
+            }
+        )
+
+        result = await ai_service.get_trip_by_id(trips_db, str(trip_id))
+
+        self.assertEqual(
+            result.destinations[0].destination,
+            "Gardens by the Bay",
+        )
+        trips_db.find_one.assert_awaited_once_with({"_id": trip_id})
+
+    async def test_raises_404_when_trip_is_missing(self):
+        trips_db = MagicMock()
+        trips_db.find_one = AsyncMock(return_value=None)
+
+        with self.assertRaises(HTTPException) as context:
+            await ai_service.get_trip_by_id(
+                trips_db, str(ObjectId())
+            )
+
+        self.assertEqual(context.exception.status_code, 404)
+
+    async def test_database_error_becomes_http_500(self):
+        trips_db = MagicMock()
+        trips_db.find_one = AsyncMock(
+            side_effect=PyMongoError("Database unavailable")
+        )
+
+        with self.assertRaises(HTTPException) as context:
+            await ai_service.get_trip_by_id(
+                trips_db, str(ObjectId())
+            )
+
+        self.assertEqual(context.exception.status_code, 500)
+
+
+class TestGetChangedFields(TestCase):
+    def test_returns_only_changed_unprotected_fields(self):
+        current = make_plan("Old place")
+        updated = make_plan("New place")
+
+        result = ai_service.get_changed_fields(current, updated)
+
+        self.assertEqual(
+            result["destinations"][0]["destination"],
+            "New place",
+        )
+        self.assertNotIn("user_id", result)
+        self.assertNotIn("id", result)
+
+
+class TestGetTripsByUser(IsolatedAsyncioTestCase):
+    async def test_returns_paginated_trips(self):
+        trips_db = MagicMock()
+        cursor = MagicMock()
+        cursor.skip.return_value = cursor
+        cursor.limit.return_value = cursor
+        cursor.to_list = AsyncMock(
+            return_value=[
+                {
+                    "_id": ObjectId(),
+                    "destinations": [
+                        {
+                            "destination": "Gardens by the Bay",
+                            "longitude": 103.86381889,
+                            "latitude": 1.2815655,
+                        }
+                    ],
+                }
+            ]
+        )
+        trips_db.find.return_value = cursor
+
+        result = await ai_service.get_trips_by_user(
+            trips_db, "user-123", page=2, page_size=5
+        )
+
+        trips_db.find.assert_called_once_with({"user_id": "user-123"})
+        cursor.skip.assert_called_once_with(5)
+        cursor.limit.assert_called_once_with(5)
+        cursor.to_list.assert_awaited_once_with(length=5)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(
+            result[0].destinations[0].destination,
+            "Gardens by the Bay",
+        )
+
+    async def test_database_error_becomes_http_500(self):
+        trips_db = MagicMock()
+        trips_db.find.side_effect = PyMongoError("Database unavailable")
+
+        with self.assertRaises(HTTPException) as context:
+            await ai_service.get_trips_by_user(trips_db, "user-123")
+
+        self.assertEqual(context.exception.status_code, 500)
