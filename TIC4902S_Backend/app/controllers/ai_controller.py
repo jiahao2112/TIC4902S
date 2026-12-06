@@ -59,3 +59,14 @@ async def get_trip_of_user(request: Request, credentials: HTTPAuthorizationCrede
         return trips
     else:
         return []
+
+async def delete_trip(trip_id:str, request: Request) -> dict:
+    trips_db = request.app.state.db.trips
+    trip = await get_trip_by_id(trips_db, trip_id)
+    if not trip:
+        raise HTTPException(
+            status_code=404,
+            detail="Trip not found"
+        )
+    await trips_db.delete_one({"_id": ObjectId(trip_id)})
+    return {"message": "Trip deleted successfully"}

@@ -285,4 +285,46 @@ class TestGetTripsOfUser(IsolatedAsyncioTestCase):
             )
 
         self.assertEqual(result, [])
+
+class TestDeleteTrip(IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.trips_db = AsyncMock()
+        self.request = SimpleNamespace(
+            app=SimpleNamespace(
+                state=SimpleNamespace(
+                    db=SimpleNamespace(trips=self.trips_db)
+                )
+            )
+        )
+
+    async def test_delete_trip_success(self):
+        trip_id = str(ObjectId())
+        trip = {"destinations": []}
+
+        with patch.object(
+            ai_controller,
+            "get_trip_by_id",
+            new_callable=AsyncMock,
+            return_value=trip,
+        ) as get_by_id:
+            result = await ai_controller.delete_trip(trip_id, self.request)
+
+        self.assertEqual(result, {"message": "Trip deleted successfully"})
+        get_by_id.assert_awaited_once_with(self.trips_db, trip_id)
+        self.trips_db.delete_one.assert_awaited_once_with({"_id": ObjectId(trip_id)})
+
+    async def test_delete_trip_not_found(self):
+        trip_id = str(ObjectId())
+
+        with patch.object(
+            ai_controller,
+            "get_trip_by_id",
+            new_callable=AsyncMock,
+            return_value=None,
+        ):
+            with self.assertRaises(HTTPException) as context:
+                await ai_controller.delete_trip(trip_id, self.request)
+
+        self.assertEqual(context.exception.status_code, 404)
+        self.assertEqual(context.exception.detail, "Trip not found")
         
