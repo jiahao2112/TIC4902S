@@ -43,3 +43,16 @@ async def userRoute(path:str, request:Request):
             content=await request.body()
         )
         return JSONResponse(content=response.json(), status_code=response.status_code)
+
+@app.api_route("/translate/{path:path}", methods=["POST"])
+async def userRoute(path:str, request:Request):
+    url = f"http://localhost:8003/{path}"
+    async with httpx.AsyncClient() as client:
+        logger.info(f"Routing to url: {url}")
+        response = await client.request(
+            method=request.method,
+            url=url,
+            headers=request.headers,
+            content=await request.body()
+        )
+        return JSONResponse(content=response.json(), status_code=response.status_code)

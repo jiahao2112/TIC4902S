@@ -7,5 +7,6 @@ def serviceCommand(filename, port):
 
 SERVICES = {
     "AIService": {"cmd": serviceCommand("ai.py", 8001)},
-    "UserService": {"cmd": serviceCommand("user.py", 8002)}
+    "UserService": {"cmd": serviceCommand("user.py", 8002)},
+    "TranslateService": {"cmd": serviceCommand("translate.py", 8003)}
 }
