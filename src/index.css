@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", sans-serif;
+
+   /* ----Greyscale colours (for MVP) ---- */
+  --color-greyscale-0: #000000;
+  --color-greyscale-25: #D3D3D3;
+  --color-greyscale-50: #808080;
+  --color-greyscale-75: #36454F;
+  --color-greyscale-100: #000000;
+}
+
+:root {
+  --background: var(--colour-greyscale-0);
+}
+.page {
+  @apply flex min-h-screen
+}
+
+.search-bar {
+  @apply 
+  min-w-xs max-w-lg 
+  h-8
+  rounded
+  outline-black outline-2
+  p-4
+}

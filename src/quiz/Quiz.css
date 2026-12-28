@@ -1,0 +1,29 @@
+@reference "../index.css";
+
+.question {
+    @apply relative flex flex-col items-center justify-between gap-6;
+}
+
+.button {
+    @apply w-fit h-fit p-1 rounded outline-2 outline-black;
+}
+
+.button:hover {
+    @apply bg-sky-100;
+}
+
+.card {
+    @apply relative flex items-center justify-between gap-2 px-4 py-2 w-fit min-h-10 rounded-xl border border-gray-200 bg-white shadow-sm;
+}
+
+.card:hover {
+    @apply bg-sky-100;
+}
+
+.card::selection {
+    @apply bg-sky-200
+}
+
+.list {
+    @apply max-h-48 w-full overflow-y-auto rounded border border-gray-200 bg-white;
+}
