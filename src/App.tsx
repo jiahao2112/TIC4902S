@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import Itinerary from './Itinerary.tsx'
+import ItineraryMain from './itinerary/ItineraryMain.tsx'
 import Quiz from './quiz/Quiz.tsx'
 
 type Stage = 'quiz' | 'loading' | 'itinerary'
@@ -26,6 +26,6 @@ export default function App() {
   }, [stage])
 
   if (stage === 'loading') return <Loading />
-  if (stage === 'itinerary') return <Itinerary />
+  if (stage === 'itinerary') return <ItineraryMain />
   return <Quiz onComplete={() => setStage('loading')} />
 }
